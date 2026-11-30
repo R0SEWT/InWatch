@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corredores críticos · Hito 2 — Vulnerabilidad vial en Lima</title>
+  <meta name="description" content="Explorador interactivo del análisis de vulnerabilidad y centralidad de intermediación (betweenness) de la red vial del Área A de Lima con anillo de contexto de 1,5 km.">
+  <link rel="stylesheet" href="estilos.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="saltar-enlace" href="#contenido-principal">Saltar al explorador</a>
+
+  <header class="cabecera">
+    <div class="contenedor">
+      <p class="eyebrow">Complex Networks · UPC</p>
+      <h1>Corredores críticos · Hito 2</h1>
+      <p class="subtitulo">¿Lo que la betweenness señala es lo que más duele cerrar? Área A de Lima con anillo de 1,5 km</p>
+      <p class="explicacion">
+        La <strong>eficiencia global</strong> resume cuán conectada queda la red vial: es el promedio de <code>1/distancia</code> más corta entre pares origen-destino (si un par queda sin camino tras los cierres, aporta <code>0</code>). Los tramos interiores se evalúan dentro de un anillo de contexto para evitar cuellos de botella artificiales en la frontera administrativa.
+      </p>
+      <p id="resumen-contexto" class="resumen-contexto" aria-live="polite"></p>
+    </div>
+  </header>
+
+  <main id="contenido-principal" class="contenedor explorador">
+    <div id="estado-carga" class="estado-carga" role="status" aria-live="polite">
+      Cargando red vial y curvas de vulnerabilidad…
+    </div>
+
+    <!-- Columna izquierda: Mapa en Canvas -->
+    <section class="columna-mapa" aria-labelledby="titulo-mapa">
+      <div class="encabezado-seccion">
+        <h2 id="titulo-mapa" class="titulo-seccion">Red vial y centralidad de intermediación</h2>
+        <span id="etiqueta-capa-mapa" class="subnota-seccion">Pares uniformes · Tiempo de viaje</span>
+      </div>
+
+      <div id="contenedor-mapa" class="marco-mapa">
+        <canvas id="mapa-base" aria-hidden="true"></canvas>
+        <canvas id="mapa-activo" role="img" aria-label="Mapa interactivo de los tramos viales del Área A de Lima coloreados por percentil de betweenness y cierres por estrategia de ataque"></canvas>
+
+        <!-- Estado del paso actual sobre el mapa -->
+        <div id="insignia-paso-mapa" class="insignia-mapa" aria-live="polite">
+          Red intacta (k = 0)
+        </div>
+
+        <!-- Flecha de norte -->
+        <div class="brujula-norte" aria-hidden="true" title="Norte geográfico">
+          <span class="brujula-letra">N</span>
+          <svg width="14" height="20" viewBox="0 0 14 20" fill="none">
+            <path d="M7 1L12.5 18L7 14.2L1.5 18L7 1Z" fill="#0b0b0b" stroke="#0b0b0b" stroke-width="1" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- Barra de escala -->
+        <div class="barra-escala" aria-hidden="true">
+          <span id="escala-texto" class="escala-texto">— km</span>
+          <div id="escala-linea" class="escala-linea"></div>
+        </div>
+
+        <!-- Tooltip flotante -->
+        <div id="tooltip-tramo" class="tooltip-tramo" role="tooltip" hidden></div>
+      </div>
+
+      <!-- Leyenda del mapa y atribución -->
+      <div class="pie-mapa">
+        <div class="leyenda-rampa" aria-label="Leyenda de colores del mapa">
+          <div class="rampa-cabecera">
+            <span>Percentil de betweenness (grosor y color crecientes)</span>
+          </div>
+          <div class="rampa-fila">
+            <span class="rampa-extremo">0</span>
+            <div id="barra-rampa-azul" class="barra-rampa-azul" role="img" aria-label="Escala no lineal: p50 claro y fino, p90 intermedio, p99 oscuro y grueso"></div>
+            <span class="rampa-extremo">100</span>
+          </div>
+          <div class="leyenda-items-mapa">
+            <span class="leyenda-item">
+              <span class="muestra-linea muestra-cerrado" aria-hidden="true"></span>
+              Cerrado (≤ k)
+            </span>
+            <span class="leyenda-item">
+              <span class="muestra-linea muestra-limite" aria-hidden="true"></span>
+              Límite Área A
+            </span>
+            <span class="leyenda-item">
+              <span class="muestra-linea muestra-anillo" aria-hidden="true"></span>
+              Anillo exterior
+            </span>
+          </div>
+        </div>
+
+        <p class="atribucion">
+          © OpenStreetMap contributors (ODbL) · WorldPop 2020 (CC BY 4.0)
+        </p>
+      </div>
+    </section>
+
+    <!-- Columna derecha: Controles, Tarjetas y Curvas -->
+    <section class="columna-analisis" aria-label="Controles, indicadores y curvas de eficiencia">
+      <!-- Controles -->
+      <div class="panel-controles">
+        <div class="rejilla-selectores">
+          <fieldset class="grupo-control">
+            <legend class="etiqueta-control">Peso del grafo</legend>
+            <div class="control-segmentado">
+              <input type="radio" id="peso-tiempo" name="peso" value="travel_time" checked>
+              <label for="peso-tiempo">Tiempo de viaje</label>
+              <input type="radio" id="peso-longitud" name="peso" value="length">
+              <label for="peso-longitud">Longitud</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="grupo-control">
+            <legend class="etiqueta-control">Capa de betweenness</legend>
+            <div class="control-segmentado">
+              <input type="radio" id="capa-uni" name="capa" value="uni" checked>
+              <label for="capa-uni">Pares uniformes</label>
+              <input type="radio" id="capa-dem" name="capa" value="dem">
+              <label for="capa-dem">Ponderado por población</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="grupo-control grupo-control-ancho">
+            <legend class="etiqueta-control">Estrategia de ataque</legend>
+            <div class="control-segmentado">
+              <input type="radio" id="estrategia-dirigido" name="estrategia" value="dirigido" checked>
+              <label for="estrategia-dirigido">Dirigido (orden inicial)</label>
+              <input type="radio" id="estrategia-adaptativo" name="estrategia" value="adaptativo">
+              <label for="estrategia-adaptativo">Adaptativo (recálculo por paso)</label>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="control-paso">
+          <div class="paso-cabecera">
+            <button type="button" id="btn-reproducir" class="btn-reproducir" aria-pressed="false">
+              <span id="icono-reproducir" aria-hidden="true">▶</span>
+              <span id="texto-reproducir">Reproducir</span>
+            </button>
+
+            <label for="slider-k" class="etiqueta-slider">
+              Tramos cerrados: <strong>k = <span id="valor-k">0</span></strong> de 50
+            </label>
+
+            <div class="lectura-eficiencia-k" aria-live="polite">
+              Eficiencia actual: <strong id="eficiencia-actual">—</strong>
+            </div>
+          </div>
+
+          <div class="contenedor-rango">
+            <input
+              type="range"
+              id="slider-k"
+              min="0"
+              max="50"
+              step="1"
+              value="0"
+              aria-describedby="detalle-ultimo-cierre"
+            >
+            <div class="marcas-rango" aria-hidden="true">
+              <span>0</span>
+              <span>10</span>
+              <span>20</span>
+              <span>30</span>
+              <span>40</span>
+              <span>50</span>
+            </div>
+          </div>
+
+          <p id="detalle-ultimo-cierre" class="detalle-cierre">
+            Mueve el deslizador o pulsa Reproducir para simular los cierres secuenciales.
+          </p>
+        </div>
+      </div>
+
+      <!-- Tarjetas de cifras oficiales -->
+      <div class="panel-cifras" aria-labelledby="titulo-cifras">
+        <div class="encabezado-seccion">
+          <h2 id="titulo-cifras" class="titulo-seccion">Eficiencia tras 50 cierres y correlación</h2>
+          <span id="etiqueta-peso-cifras" class="subnota-seccion">Tiempo de viaje</span>
+        </div>
+
+        <div class="rejilla-tarjetas">
+          <article class="tarjeta-cifra">
+            <h3 class="tarjeta-titulo">Al azar (k = 50)</h3>
+            <p id="cifra-azar" class="tarjeta-valor">—</p>
+            <p class="tarjeta-detalle">Media de 30 órdenes</p>
+          </article>
+
+          <article class="tarjeta-cifra">
+            <h3 class="tarjeta-titulo">Arterias declaradas</h3>
+            <p id="cifra-arterias" class="tarjeta-valor">—</p>
+            <p class="tarjeta-detalle">50 cierres en red arterial · media de 30 órdenes</p>
+          </article>
+
+          <article id="tarjeta-dirigido" class="tarjeta-cifra tarjeta-activa">
+            <h3 class="tarjeta-titulo">Ataque dirigido</h3>
+            <p id="cifra-dirigido" class="tarjeta-valor">—</p>
+            <p class="tarjeta-detalle">Top 50 BC estática</p>
+          </article>
+
+          <article id="tarjeta-adaptativo" class="tarjeta-cifra">
+            <h3 class="tarjeta-titulo">Ataque adaptativo</h3>
+            <p id="cifra-adaptativo" class="tarjeta-valor">—</p>
+            <p class="tarjeta-detalle">Recalculando BC cada paso</p>
+          </article>
+
+          <article class="tarjeta-cifra tarjeta-correlacion">
+            <div>
+              <h3 class="tarjeta-titulo">ρ dentro del top-200 (todos los pares)</h3>
+              <p id="cifra-rho-top" class="tarjeta-valor">—</p>
+            </div>
+            <div>
+              <h3 class="tarjeta-titulo">ρ en tramos al azar</h3>
+              <p id="cifra-rho-azar" class="tarjeta-valor">—</p>
+            </div>
+            <p class="tarjeta-detalle">Con la betweenness de los viajes dentro del área A, prácticamente los mismos que mide la eficiencia: distingue lo crítico de lo común, pero ordena débilmente a los críticos entre sí.</p>
+          </article>
+        </div>
+      </div>
+
+      <!-- Gráfico de curvas sincronizado -->
+      <div class="panel-curvas" aria-labelledby="titulo-curvas">
+        <div class="encabezado-curvas">
+          <div>
+            <h2 id="titulo-curvas" class="titulo-seccion">Curvas de degradación de la eficiencia global</h2>
+            <p class="subnota-seccion">Eficiencia (% de la red intacta) frente a tramos cerrados (k = 0..50)</p>
+          </div>
+
+          <label class="interruptor-recorte" for="toggle-recorte">
+            <input type="checkbox" id="toggle-recorte">
+            <span class="interruptor-casilla" aria-hidden="true"></span>
+            <span>Mostrar grafo recortado</span>
+          </label>
+        </div>
+
+        <p id="nota-recorte" class="nota-recorte" hidden>
+          <strong>Nota metodológica:</strong> sin anillo, el borde fabricaba un cuello de botella<span id="nota-recorte-extra"></span>.
+        </p>
+
+        <div class="leyenda-curvas" aria-label="Leyenda del gráfico de curvas">
+          <span class="item-curva">
+            <span class="muestra-curva muestra-azar" aria-hidden="true"></span>
+            Al azar (p05–p95 y mediana)
+          </span>
+          <span class="item-curva">
+            <span class="muestra-curva muestra-arterias" aria-hidden="true"></span>
+            Arterias declaradas (p05–p95 y mediana)
+          </span>
+          <span class="item-curva">
+            <span class="muestra-curva muestra-dirigido" aria-hidden="true"></span>
+            Dirigido
+          </span>
+          <span class="item-curva">
+            <span class="muestra-curva muestra-adaptativo" aria-hidden="true"></span>
+            Adaptativo
+          </span>
+          <span id="leyenda-recorte" class="item-curva" hidden>
+            <span class="muestra-curva muestra-recorte" aria-hidden="true"></span>
+            Grafo recortado (dirigido)
+          </span>
+        </div>
+
+        <div id="contenedor-curvas" class="marco-curvas">
+          <svg id="grafico-curvas" role="img" aria-label="Gráfico de líneas que compara la eficiencia global de la red entre ataques al azar, arterias declaradas, dirigido y adaptativo para k de 0 a 50"></svg>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

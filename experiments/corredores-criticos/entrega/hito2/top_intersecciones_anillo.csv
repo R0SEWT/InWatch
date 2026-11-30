@@ -1,0 +1,21 @@
+peso,puesto,node_id,calles
+length,1,4334426306,Av. Garcilaso de la Vega / Jr. Quilca / Jr. Rufino Torrico
+length,2,408630106,Av. Canadá / Av. Paseo de la República
+length,3,411309442,Av. Uruguay / Jr. Jacinto Lopez / Jr. Rufino Torrico
+length,4,31035109,Jr. Zamora / Plaza 2 de Mayo
+length,5,31035110,Av. Óscar Raimundo Benavides / Plaza 2 de Mayo
+length,6,582805019,Av. Garcilaso de la Vega / Av. Nicolás de Piérola / Av. Tacna
+length,7,31035117,Av. Nicolás de Piérola / Plaza 2 de Mayo
+length,8,4336222044,Jr. Moquegua / Plaza 2 de Mayo
+length,9,2987037506,Av. Jaime Bausate y Meza / Prol. Av. San Pablo
+length,10,262577622,Av. Garcilaso de la Vega / Av. Nicolás de Piérola / Av. Tacna
+travel_time,1,1825885291,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,2,2833127121,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,3,1658531500,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,4,108165133,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,5,1427773408,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,6,1658531621,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,7,1658531532,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,8,4003442657,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,9,4003442656,Vía Expresa Luis Fernán Bedoya Reyes
+travel_time,10,472198453,Vía Expresa Luis Fernán Bedoya Reyes
