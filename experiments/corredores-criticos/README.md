@@ -168,6 +168,12 @@ tiene sus **dos** extremos en el top-100 de intersecciones, y el 85.0 % por tiem
 <!-- CANON: corredores.pct.top_tramos_entre_hubs_travel_time = 85.0 -->
 Es decir: lo crítico es un subgrafo conectado, no un conjunto disperso.
 
+> **Precisión del Hito 2.** Que un tramo crítico tenga sus dos extremos críticos es casi
+> automático, así que esa cifra no mide continuidad. Medido directamente, el top-100 por longitud
+> forma 6 <!-- CANON: corredores.conteo.piezas_top100_length = 6 -->
+> piezas conexas, y la mayor reúne el 56.0 % <!-- CANON: corredores.pct.mayor_pieza_top100_length = 56.0 -->
+> de sus tramos: pocos ejes continuos, no una sola columna.
+
 ### Las capas de transporte tocan los corredores, pero no sus nodos
 
 El 26.0 % de los tramos del top por longitud
@@ -201,6 +207,9 @@ costaría escalar a un área mayor, donde 9 de cada 10 tramos del top se recuper
 
 ## Limitaciones
 
+Las del Hito 1. El Hito 2 trabaja las tres primeras, y además mide la vulnerabilidad, que el
+Hito 1 no medía: ver la sección siguiente.
+
 1. **El busway del Metropolitano está dentro del grafo.** El filtro `drive` de osmnx
    excluye `bus_guideway` pero no `highway=busway`, aunque OSM marque esas vías
    `access=no` (84 de 86 en el área A). Son el 0.4 % de los tramos
@@ -220,6 +229,9 @@ costaría escalar a un área mayor, donde 9 de cada 10 tramos del top se recuper
    `inwatch-92d.8`); excluirlo es el análisis de sensibilidad natural.
 2. **Efecto de borde.** Los caminos que en la realidad saldrían del área y volverían a
    entrar quedan forzados adentro, lo que infla la betweenness de los tramos perimetrales.
+   *Nota del Hito 2:* al medirlo con un anillo de amortiguamiento salió lo contrario: el
+   recorte subestimaba los tramos pegados al límite, también contando solo los viajes
+   interiores, y fabricaba cuellos de botella más adentro (ver la sección C del Hito 2).
 3. **Demanda uniforme.** La betweenness pesa todos los pares de intersecciones igual,
    sin población ni empleo. No es un modelo de tránsito.
 4. **El grafo tiene 144 componentes fuertemente conexas**, con una gigante de 7 346
@@ -228,13 +240,172 @@ costaría escalar a un área mayor, donde 9 de cada 10 tramos del top se recuper
    unidad**: los rankings y los solapes no se ven afectados, pero un valor suelto no se
    lee como "fracción de todos los pares".
 
+## Hito 2: robustez, borde, vulnerabilidad y demanda
+
+El Hito 1 dejó cuatro deudas declaradas: el busway dentro del grafo, el efecto de borde, la
+demanda uniforme y la vulnerabilidad sin medir. El Hito 2 las trabaja con cuatro análisis, cada
+uno en su script, que emiten sus cifras a este registro.
+
+| Script | Análisis |
+|---|---|
+| `brandes.py` | betweenness de nodos y arcos en una pasada, en paralelo, uniforme o ponderada por demanda; reproduce la de `centralidad.py` con diferencias menores a 10⁻¹². `a_tramos` adjudica cada arco al tramo que recorre (ver abajo) |
+| `sensibilidad.py` | A · betweenness exacta sin `highway=busway`; deja la línea base del Hito 1 adjudicada por sentido (`hito1_por_sentido_tramos.parquet`), que usa `borde.py` |
+| `borde.py` | C · el área A dentro de un anillo de amortiguamiento; deja también el ranking de intersecciones con anillo y sin busway |
+| `vulnerabilidad.py` | B · cierre de tramos: ataque dirigido, adaptativo, al azar y a arterias declaradas |
+| `demanda.py` | D · betweenness con cada par pesado por población (WorldPop 2020) |
+| `resumen_hito2.py` | cifras de control: ρ por grupo, error de la aproximación del adaptativo, error de muestreo de la eficiencia, diámetro |
+| `notebook_hito2.py` | notebook de entrega: muestra cada resultado sin recalcular; se exporta a `entrega/hito2.ipynb` |
+| `figuras_hito2.py` | figuras, animación del ataque y variantes de proyección (`entrega/hito2/img/`); la tabla de las diez intersecciones críticas con anillo (`entrega/hito2/top_intersecciones_anillo.csv`) |
+| `explorador_datos.py` | datos del explorador web (`entrega/hito2/explorador/`) |
+
+**Adjudicación por sentido.** `centralidad.a_tramos` (Hito 1) suma los dos sentidos de un par
+de intersecciones y se los da a la paralela de menor peso. Falla cuando dos paralelas llevan
+sentidos distintos: el flujo de un sentido queda en un tramo que no lo admite. El Hito 2 usa
+`brandes.a_tramos`, que le da cada arco a la paralela cuyo peso es el del arco. En el grafo del
+Hito 1 cambian 24 <!-- CANON: corredores.conteo.readjudicados_hito1_travel_time = 24 --> tramos y ninguno está en el
+top-200 (0 <!-- CANON: corredores.conteo.readjudicados_hito1_top200_travel_time = 0 --> por tiempo,
+0 <!-- CANON: corredores.conteo.readjudicados_hito1_top200_length = 0 --> por longitud), así que los rankings
+críticos del Hito 1 no cambian. Las comparaciones del Hito 2 contra el Hito 1 usan su betweenness recalculada con
+este criterio.
+
+### A · Los corredores no dependían del busway
+
+Sin las 59 <!-- CANON: corredores.conteo.aristas_busway = 59 --> aristas busway, la betweenness exacta de tramos
+correlaciona 0.989 <!-- CANON: corredores.corr.sin_busway_spearman_tramos_travel_time = 0.989 --> con la del Hito 1 por
+tiempo y conserva el 0.930 <!-- CANON: corredores.corr.sin_busway_solape_top_tramos_travel_time = 0.930 --> del top-100. La
+precisión@100 contra arterias declaradas queda en 22.0 <!-- CANON: corredores.pct.sin_busway_precision_top_length = 22.0 --> %
+por longitud. Por tiempo, su flujo lo absorben la Av. Paseo de la República en superficie (al norte de donde empieza la Vía Expresa) y la Av. Bolivia; por longitud, la Av. Arequipa.
+
+### C · El borde sí cambiaba qué era crítico
+
+Con un anillo de 1500 <!-- CANON: corredores.conteo.anillo_m = 1500 --> m (19084 <!-- CANON: corredores.conteo.nodos_anillo = 19084 -->
+intersecciones), el orden general se mantiene (ρ de tramos
+0.871 <!-- CANON: corredores.corr.borde_spearman_tramos_travel_time = 0.871 --> por tiempo), pero el top-100 comparte solo el
+0.320 <!-- CANON: corredores.corr.borde_solape_top_tramos_travel_time = 0.320 --> con el del Hito 1. Los tramos a menos de
+250 m del límite suben 9.2 <!-- CANON: corredores.red.borde_cambio_percentil_cerca_length = 9.2 --> puntos de percentil
+por longitud: el recorte los subestimaba. Ese alza mezcla dos efectos: con solo pares interiores
+(los dos grafos sin busway) es de 3.3 <!-- CANON: corredores.red.borde_interior_cambio_percentil_cerca_length = 3.3 -->
+puntos, así que más de la mitad viene de pares con al menos un extremo en el anillo. El n.º 1 del Hito 1, en la Av. José Gálvez Barrenechea,
+cae al puesto 52 <!-- CANON: corredores.conteo.borde_puesto_del_primero_length = 52 --> por longitud: el recorte lo había
+vuelto el único paso entre dos partes del área.
+
+La fecha de descarga, la imputación de velocidades y el recorte del subgrafo casi no cuentan: la descarga de noviembre
+recortada al área A, frente al Hito 1, correlaciona
+0.997 <!-- CANON: corredores.corr.borde_control_descarga_spearman_tramos_travel_time = 0.997 --> por tiempo con un solape
+del top-100 de 1.000 <!-- CANON: corredores.corr.borde_control_descarga_solape_top_tramos_travel_time = 1.000 -->.
+
+### B · La red resiste; el ataque adaptativo es el que más la degrada
+
+Sobre la red con anillo, cerrando tramos del área A, la eficiencia global que queda tras 50
+cierres por tiempo es:
+
+| Estrategia | Eficiencia (% de la intacta) |
+|---|---|
+| adaptativa | 90.4 <!-- CANON: corredores.vuln.eficiencia_adaptativo_k50_travel_time = 90.4 --> |
+| dirigida | 96.1 <!-- CANON: corredores.vuln.eficiencia_dirigido_k50_travel_time = 96.1 --> |
+| arterias declaradas, al azar | 97.3 <!-- CANON: corredores.vuln.eficiencia_arterias_k50_travel_time = 97.3 --> |
+| cualquier tramo, al azar | 98.9 <!-- CANON: corredores.vuln.eficiencia_azar_k50_travel_time = 98.9 --> |
+
+Ningún ataque parte el área: el daño es que los viajes se alargan. El dirigido gasta sus cierres
+en pocos ejes (los diez primeros son de la Vía Expresa); el adaptativo pasa de corredor en
+corredor. La pérdida de eficiencia de un solo cierre solo mide viajes dentro del área A, así que
+se compara con la betweenness de prácticamente esos mismos pares (la variante interior de
+`demanda.py`, que deja fuera unos pocos destinos interiores ajenos a la componente gigante). La
+betweenness distingue una calle crítica de una común (entre tramos al azar, ρ =
+0.780 <!-- CANON: corredores.corr.bc_interior_vs_impacto_azar_travel_time = 0.780 -->), pero ordena débilmente a las 200 más
+críticas entre sí (dentro del top-200, elegido con la betweenness de todos los pares, ρ =
+0.445 <!-- CANON: corredores.corr.bc_interior_vs_impacto_top_travel_time = 0.445 -->; intervalo de 95 % por bootstrap de
+0.302 <!-- CANON: corredores.corr.bc_interior_vs_impacto_top_ic95_inf_travel_time = 0.302 --> a
+0.580 <!-- CANON: corredores.corr.bc_interior_vs_impacto_top_ic95_sup_travel_time = 0.580 -->, frente a
+0.708 <!-- CANON: corredores.corr.bc_interior_vs_impacto_azar_ic95_inf_travel_time = 0.708 -->–0.834 <!-- CANON: corredores.corr.bc_interior_vs_impacto_azar_ic95_sup_travel_time = 0.834 --> al azar).
+Con la betweenness de todos los pares, que también cuenta el tránsito entre intersecciones del
+anillo, esas ρ son 0.750 <!-- CANON: corredores.corr.bc_vs_impacto_azar_travel_time = 0.750 --> y
+0.292 <!-- CANON: corredores.corr.bc_vs_impacto_top_travel_time = 0.292 -->. La correlación de las 400 juntas
+(0.791 <!-- CANON: corredores.corr.bc_vs_impacto_individual_travel_time = 0.791 -->) está inflada por mezclar los dos grupos. Sobre el grafo recortado del Hito 1, un solo cierre de
+6 <!-- CANON: corredores.conteo.recorte_largo_primero_dirigido_travel_time = 6 --> m bajaba la componente fuerte
+gigante del 97.0 <!-- CANON: corredores.vuln.recorte_scc_dirigido_k0_travel_time = 97.0 --> % al
+50.7 <!-- CANON: corredores.vuln.recorte_scc_dirigido_k1_travel_time = 50.7 --> %: era el borde, no la red. Por eso
+`vulnerabilidad.py` corre por defecto con anillo, y `vulnerabilidad.py recorte` queda solo para
+medir ese sesgo.
+
+### D · Demanda
+
+Con cada par pesado por la población residente (WorldPop 2020, 1758278 <!-- CANON: corredores.conteo.poblacion_anillo = 1758278 -->
+personas asignadas a intersecciones del grafo con anillo), la betweenness por tiempo casi no cambia:
+correlaciona 0.952 <!-- CANON: corredores.corr.demanda_spearman_tramos_travel_time = 0.952 --> con la uniforme y conserva el
+0.910 <!-- CANON: corredores.corr.demanda_solape_top_tramos_travel_time = 0.910 --> del top-100.
+
+Lo importante salió al compararla con el Hito 1. Con el anillo, el
+79.0 <!-- CANON: corredores.pct.anillo_precision_top_travel_time = 79.0 --> % del top-100 por tiempo **sí** es arteria
+declarada, frente al 28.0 <!-- CANON: corredores.pct.precision_top100_travel_time = 28.0 --> % del grafo recortado. Por
+longitud, el 43.0 <!-- CANON: corredores.pct.anillo_precision_top_length = 43.0 --> %. El hallazgo del Hito 1 de que "cuatro
+de cada cinco tramos críticos no están declarados" era en buena parte un efecto del borde. No es
+tránsito de paso entre distritos vecinos: contando solo los pares con los dos extremos dentro del
+área A (peso 0 al anillo), la proporción por tiempo es casi la misma,
+78.0 <!-- CANON: corredores.pct.anillo_interior_precision_top_travel_time = 78.0 --> % (43.0 <!-- CANON: corredores.pct.anillo_interior_precision_top_length = 43.0 --> % por longitud). Lo que
+cambia es que los viajes interiores pueden desviarse por fuera del polígono. Por longitud, con
+pares uniformes y anillos de 1 a 1,5 km, más de la mitad del top sigue sin estar declarada.
+
+**Lectura territorial.** Por tiempo, al ponderar por población suben en promedio los tramos de La
+Victoria (4.1 <!-- CANON: corredores.red.demanda_cambio_percentil_la_victoria_travel_time = 4.1 --> puntos de percentil;
+16243 <!-- CANON: corredores.conteo.densidad_la_victoria = 16243 --> hab/km²), el Cercado
+(2.3 <!-- CANON: corredores.red.demanda_cambio_percentil_lima_travel_time = 2.3 -->; 11078 <!-- CANON: corredores.conteo.densidad_lima = 11078 --> hab/km²)
+y Surquillo (1.5 <!-- CANON: corredores.red.demanda_cambio_percentil_surquillo_travel_time = 1.5 -->;
+17387 <!-- CANON: corredores.conteo.densidad_surquillo = 17387 --> hab/km²), y bajan los de San Isidro
+(-5.9 <!-- CANON: corredores.red.demanda_cambio_percentil_san_isidro_travel_time = -5.9 -->; 6494 <!-- CANON: corredores.conteo.densidad_san_isidro = 6494 --> hab/km²)
+y Miraflores (-3.3 <!-- CANON: corredores.red.demanda_cambio_percentil_miraflores_travel_time = -3.3 -->;
+8236 <!-- CANON: corredores.conteo.densidad_miraflores = 8236 --> hab/km²). El signo sigue la densidad: suben los tres
+distritos más densos y bajan los dos menos densos, aunque entre los que suben el orden no es el de
+su densidad.
+
+**Ancho del anillo.** La variante de pares interiores, repetida en subgrafos a 500 y 1000 m del
+límite: por tiempo, la precisión@100 es 76.0 <!-- CANON: corredores.pct.anillo500_interior_precision_top_travel_time = 76.0 --> % y
+78.0 <!-- CANON: corredores.pct.anillo1000_interior_precision_top_travel_time = 78.0 --> %, y el top-100 de 1000 m comparte el
+0.990 <!-- CANON: corredores.corr.anillo1000_interior_solape_top_tramos_travel_time = 0.990 --> con el de 1500 m: ya no cambia. Por
+longitud es más sensible (56.0 <!-- CANON: corredores.pct.anillo500_interior_precision_top_length = 56.0 --> % y
+40.0 <!-- CANON: corredores.pct.anillo1000_interior_precision_top_length = 40.0 --> %; solape de
+0.880 <!-- CANON: corredores.corr.anillo1000_interior_solape_top_tramos_length = 0.880 --> entre 1000 y 1500 m).
+
+### Cómo correr el Hito 2
+
+Después de la cadena del Hito 1:
+
+```bash
+uv run python experiments/corredores-criticos/sensibilidad.py
+uv run python experiments/corredores-criticos/borde.py               # descarga el anillo la primera vez
+uv run python experiments/corredores-criticos/vulnerabilidad.py      # anillo (principal)
+uv run python experiments/corredores-criticos/vulnerabilidad.py recorte
+uv run python experiments/corredores-criticos/demanda.py             # necesita la fuente worldpop_peru_2020
+uv run python experiments/corredores-criticos/resumen_hito2.py
+uv run python experiments/corredores-criticos/figuras_hito2.py
+uv run python experiments/corredores-criticos/explorador_datos.py
+uv run --extra geo --extra viz --with nbformat python -m marimo export ipynb \
+  experiments/corredores-criticos/notebook_hito2.py --include-outputs \
+  -o experiments/corredores-criticos/entrega/hito2.ipynb
+```
+
+Las cachés de betweenness con anillo (`borde_bc_anillo_nodos.parquet`, `borde_bc_anillo_tramos.parquet`
+y `vulnerabilidad_bc_anillo.parquet`)
+se atan al hash del grafo y al criterio de adjudicación (`brandes.ADJUDICACION`), no al código
+de `brandes.py` ni de `centralidad.py`: si se cambia ese código, hay que borrarlas a mano. De
+la misma manera, `canon` marca como STALE las cifras cuando cambia el script que las emite o sus
+insumos, pero no cuando cambia un módulo que el script importa.
+`borde_bc_anillo_sin_busway_nodos.parquet` no es caché: `borde.py` lo recalcula en cada corrida.
+
+`borde.py` descarga el anillo de OSM solo si no está en disco. Para reproducir las cifras exactas
+hay que partir del mismo GraphML (`area_a_anillo1500_drive.graphml`, con su fecha y hash en el
+`.meta.json`). Los datos de `data/silver/corredores-criticos/` y los dos insumos externos vienen en el
+anexo de datos del Hito 2 (`anexo-datos-hito2.zip`). La betweenness reparte las fuentes entre núcleos: `INWATCH_PROCESOS=4` limita
+cuántos usa.
+
 ## Datos
 
 | Fuente (`inwatch.fuentes`) | Qué aporta | Titularidad |
 |---|---|---|
 | `distritos_limites_area_a` | polígono del área, versionado en el repo | INEI (dato público) |
 | red `drive` de OSM | grafo, descargado con osmnx vía Overpass | © OpenStreetMap contributors (ODbL) |
-| `transit_stations` | estaciones del Metropolitano y la Línea 1 | infelix — **no viaja en el repo**: pídela al grupo y apúntala con `INWATCH_FUENTE_TRANSIT_STATIONS` |
+| `transit_stations` | estaciones del Metropolitano y la Línea 1 | infelix — **no viaja en el repo**: viene en el anexo de datos del Hito 2, o apúntala con `INWATCH_FUENTE_TRANSIT_STATIONS` |
+| `worldpop_peru_2020` | población residente 2020 por píxel de ~90 m (Hito 2, `demanda.py`) | WorldPop (CC BY 4.0) — **no viaja en el repo**: viene en el anexo de datos del Hito 2 |
 
 ## Cómo correrlo
 
@@ -276,8 +447,12 @@ Pide un `python3.12` en el PATH, y no todas las distribuciones lo traen: Fedora 
 con 3.14. Instálalo con `sudo dnf install python3.12`, o con `uv python install 3.12` y
 luego `$(uv python find 3.12) -m venv .venv`. La cadena se validó en 3.12.
 
-**En otra máquina** falta un solo insumo: `transit_stations.csv`, que no viaja en el
-repo. Pídeselo al grupo y apúntalo antes de correr `capas.py`:
+**En otra máquina** faltan dos insumos que no viajan en el repo: `transit_stations.csv` (para
+`capas.py`) y el raster de WorldPop (para `demanda.py`, Hito 2). Los dos vienen en el anexo de
+datos del Hito 2 (`anexo-datos-hito2.zip`, que también trae los grafos descargados y los
+artefactos intermedios); al descomprimirlo en la raíz del repo quedan en `data/`. Sin el anexo,
+se pueden apuntar a mano con `INWATCH_FUENTE_TRANSIT_STATIONS` e
+`INWATCH_FUENTE_WORLDPOP_PERU_2020`:
 
 ```bash
 export INWATCH_FUENTE_TRANSIT_STATIONS=/ruta/a/transit_stations.csv
@@ -289,5 +464,5 @@ coincidieron y el export no dio errores. Solo cambió el conteo del grafo **sin
 simplificar**, en 4 nodos, porque OSM se editó en esos 9 días. Por eso el grafo
 descargado se guarda en disco con su fecha. **No commitees
 `registry/canonical_numbers.json` después de correr en tu máquina**: el GraphML nuevo
-tiene otro hash y re-sellaría la procedencia de las 65 cifras sin que haya cambiado
+tiene otro hash y re-sellaría la procedencia de las cifras sin que haya cambiado
 ningún valor.

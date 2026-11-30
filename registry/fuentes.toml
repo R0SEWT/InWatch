@@ -101,6 +101,13 @@ titularidad = "© OpenStreetMap contributors (ODbL), extracto Geofabrik vía inf
 lake = "osm/peru.gpkg"
 transicion = ["infelix:data/datasets/osm/peru.gpkg"]
 
+# ─── población ────────────────────────────────────────────────────────────────
+[fuente.worldpop_peru_2020]
+descripcion = "población residente 2020 por píxel de ~90 m, Perú (WorldPop, constrained, ajustada a la ONU)"
+titularidad = "WorldPop (CC BY 4.0), copia en infelix"
+lake = "worldpop/per_ppp_2020_UNadj_constrained.tif"
+transicion = ["infelix:data/raw/worldpop/per_ppp_2020_UNadj_constrained.tif"]
+
 # ─── estadios y transporte ────────────────────────────────────────────────────
 [fuente.stadium_matchdays]
 descripcion = "partidos con kickoff y público, versión vigente"

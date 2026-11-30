@@ -23,6 +23,7 @@ geo = [
     "h3>=4.0",
     "city2graph>=1.0",
     "osmnx>=2.0",
+    "joblib>=1.4",
 ]
 # Modelos. Separado de `geo` porque torch pesa y no todo experimento lo necesita.
 ml = [
@@ -100,6 +101,8 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # En marimo la última expresión de una celda ES el render; B018 la lee como código
 # muerto. Es el idioma de la herramienta, no un descuido.
 "experiments/**/notebook.py" = ["B018"]
+# Celdas exportadas por marimo: el orden de imports y los blancos los fija el exportador.
+"experiments/**/entrega/*.ipynb" = ["I001", "E303"]
 
 [tool.pytest.ini_options]
 # `experiments` está acá para que CI recoja los tests que viven junto a cada loader.
